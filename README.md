@@ -36,7 +36,18 @@ Hentikan: `docker compose down`. Untuk menghapus seluruh data juga: `docker comp
 | `minio` | Data lake, bucket `beruang` (zona `raw/` dan `clean/`) |
 | `kafka`, `kafka-init` | Kafka (KRaft, single node) + pembuatan topic `prices.eod` |
 | `consumer` | Konsumer Kafka → MongoDB (`streaming/consumer`) |
-| `airflow` | Airflow 3 mode standalone, DAG di `airflow/dags` |
+| `airflow` | Airflow 3 (standalone, LocalExecutor), DAG di `airflow/dags` |
+| `airflow-db` | Postgres khusus metadata Airflow (status DAG/task), bukan data proyek |
+
+## Data
+
+Alur: Yahoo Finance → MinIO `raw/` → transform & validasi → MinIO `clean/` (Parquet) → Kafka `prices.eod` → consumer → MongoDB.
+
+- **Pemuatan awal otomatis.** Pada start pertama dengan database kosong, DAG `bootstrap` memicu `backfill` dari `sample-data/` (offline, data 2015 s.d. 30 Nov 2026). Progresnya bisa dipantau di Airflow UI.
+- **Harian.** DAG `eod_pipeline` berjalan pukul 18:00 WIB dari Yahoo, dan otomatis mengejar hari yang terlewat.
+- **Histori dari Yahoo.** Trigger DAG `backfill` di Airflow UI dengan parameter `source=yahoo` (opsional `start`/`end`).
+- **Perbarui snapshot offline:** `docker compose run --rm --no-deps --entrypoint python airflow /opt/beruang/scripts/build_sample_data.py --end YYYY-MM-DD`
+- Daftar aset ada di `etl/seed/instruments.csv`.
 | `backend` | FastAPI (`backend/`) |
 | `frontend` | React + Vite, disajikan nginx (`frontend/`) |
 
@@ -52,6 +63,13 @@ ruff check .. && ruff format --check ..
 mypy app
 ```
 
+ETL & streaming (Python 3.12, dari root repo):
+
+```bash
+pip install -r etl/requirements-dev.txt
+pytest
+```
+
 Frontend (Node 22):
 
 ```bash
@@ -64,4 +82,4 @@ npm run lint
 
 ## Status
 
-Masih kerangka. Pipeline ETL, loader consumer, dan fitur aplikasi belum dibuat (lihat AGENTS.md §7).
+Pipeline data sudah berjalan dari ujung ke ujung. Fitur aplikasi (API & halaman) belum dibuat (lihat AGENTS.md §7).

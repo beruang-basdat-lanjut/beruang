@@ -16,7 +16,7 @@ Pertanyaan yang dijawab untuk pengguna:
 Tiga pilar fitur:
 1. **Simulasi portofolio**: pilih tanggal mulai, modal, dan alokasi lintas kelas aset.
 2. **Analisis hasil dan risiko**: pertumbuhan, return tahunan, drawdown, Sharpe ratio, dan lain-lain.
-3. **Pasar hari ini**: ringkasan pasar dari harga penutupan (EOD) terakhir, misalnya top gainers/losers IDX30.
+3. **Pasar hari ini**: ringkasan pasar dari harga penutupan (EOD) terakhir, misalnya top gainers/losers saham.
 
 Pengguna sasaran: investor ritel pemula, perencana keuangan, mahasiswa/pengajar keuangan.
 
@@ -40,14 +40,15 @@ Semua data harga dari **Yahoo Finance** (library `yfinance`).
 
 | Kelas | Aset | Simbol internal | Ticker Yahoo | Mata uang asli |
 |---|---|---|---|---|
-| Saham | Konstituen **IDX30 terkini** | `BBCA.JK`, `BBRI.JK`, … | sama | IDR |
+| Saham | Saham anggota IDX30 (daftar awal) | `BBCA.JK`, `BBRI.JK`, … | sama | IDR |
 | Kripto | BTC, ETH, BNB, XRP, SOL | `BTC`, `ETH`, `BNB`, `XRP`, `SOL` | `BTC-USD`, … | USD |
 | Komoditas | Emas, Perak | `GOLD`, `SILVER` | `GC=F`, `SI=F` (USD/troy oz) | USD |
-| Benchmark | IHSG, indeks IDX30 | `JKSE`, `IDX30` | `^JKSE`, (cari ticker IDX30 yang tersedia) | IDR |
+| Benchmark | IHSG | `JKSE` | `^JKSE` | IDR |
 | Kurs | USD/IDR | `USDIDR` | `IDR=X` | — |
 
 - Benchmark hanya pembanding, **tidak bisa dipilih sebagai aset**.
-- Universe saham = **konstituen IDX30 terkini** saja. Riwayat konstituen dicatat **manual** (dari pengumuman IDX) di `index_constituents`, karena Yahoo tidak menyediakannya. Akibatnya ada *survivorship bias*: sebutkan di laporan dan sebagai catatan di UI simulator.
+- IDX30 **bukan benchmark**. IDX30 hanya dipakai untuk menentukan **daftar saham awal** universe. Daftarnya ada di file seed `etl/seed/instruments.csv`, dicatat juga di `index_constituents`. Karena daftar diambil dari anggota terkini, ada *survivorship bias*: sebutkan di laporan dan sebagai catatan di UI simulator.
+- Satu-satunya benchmark adalah **IHSG**.
 - Di luar cakupan: reksa dana, SBN/obligasi, saham non-IDX30, aset luar negeri lain, harga emas Antam.
 
 Semua aset ada di koleksi master `instruments` (simbol, ticker sumber, nama, kelas aset, sektor, mata uang asli, sumber, tanggal data pertama, status aktif). **Jangan hardcode daftar aset** di frontend atau backend.
@@ -59,7 +60,7 @@ Semua aset ada di koleksi master `instruments` (simbol, ticker sumber, nama, kel
 | Staging / data lake | **MinIO** | Zona `raw/` (apa adanya) dan `clean/` (Parquet) |
 | Database | **MongoDB** (Time-Series Collections) | Data curated siap kueri |
 | ETL | **Python: pandas + NumPy** (Dask opsional untuk backfill) | Cleaning, normalisasi, metrik |
-| Orkestrasi | **Apache Airflow** | DAG harian dan DAG backfill |
+| Orkestrasi | **Apache Airflow 3** (LocalExecutor; metadata di Postgres internal `airflow-db`, bukan data proyek) | DAG `bootstrap`, `eod_pipeline`, `backfill` |
 | Streaming | **Apache Kafka** (atau Redpanda) | Jalur event harga EOD + mode replay (§4) |
 | Backend | **FastAPI** (Python) | REST API |
 | Frontend | **React** + **TypeScript** + **Vite** + **Apache ECharts** | UI, grafik, klik chart, drill-down |
@@ -97,7 +98,10 @@ Skrip/DAG `replay` membaca histori dari `clean/` dan mengirimkannya ulang ke `pr
 Memuat histori sejak **1 Jan 2015** (atau sejak aset tersedia) sampai sekarang, diproses per chunk, lewat jalur yang sama (raw → clean → Kafka → MongoDB). Harus bisa dijalankan ulang dengan aman.
 
 ### Data cadangan offline
-Sediakan `sample-data/` (CSV/Parquet statis) yang **tetap melewati pipeline ETL yang sama**, agar aplikasi bisa dijalankan dan didemokan tanpa internet atau saat Yahoo gagal/rate-limit.
+`sample-data/prices.csv.gz` adalah snapshot Yahoo (format raw yang sama, dibuat dengan `scripts/build_sample_data.py`) yang **tetap melewati pipeline ETL yang sama**, agar aplikasi bisa dijalankan dan didemokan tanpa internet atau saat Yahoo gagal/rate-limit. `eod_pipeline` otomatis jatuh ke sample bila Yahoo gagal (dicatat sebagai issue `source_fallback`).
+
+### Pemuatan awal otomatis (DAG `bootstrap`)
+Saat `docker compose up` pertama kali dan `prices_daily` masih kosong, DAG `bootstrap` (`@once`) memicu `backfill` dengan sumber `BOOTSTRAP_SOURCE` (default `sample`, jadi jalan offline). Setelah itu `eod_pipeline` mengejar ketertinggalan: jendelanya dimulai 3 hari sebelum tanggal terakhir yang sudah dimuat.
 
 ## 5. Aturan data (penting untuk perhitungan)
 
@@ -108,16 +112,17 @@ Sediakan `sample-data/` (CSV/Parquet statis) yang **tetap melewati pipeline ETL 
 - **Kalender**: backtest memakai **kalender hari bursa IDX**. Data kripto akhir pekan tetap disimpan di `prices_daily`, tetapi tidak dipakai backtest. Sebutkan hal ini di laporan.
 - **Data kosong**: jangan interpolasi. *Forward fill* hanya untuk penyelarasan kalender, dan dokumen hasil fill diberi `is_filled: true`.
 - **Tanggal awal tiap aset** berbeda (mis. SOL baru ada sejak 2020). Bila periode backtest dimulai sebelum data salah satu aset tersedia, potong periode ke tanggal awal bersama dan **beri tahu pengguna** (perilaku Portfolio Visualizer).
-- **Zona waktu**: tanggal disimpan sebagai tanggal kalender WIB (Asia/Jakarta).
+- **Zona waktu**: tanggal disimpan sebagai tanggal kalender WIB (Asia/Jakarta). Di MongoDB, `timestamp` = tanggal kalender itu pukul 00:00 UTC (mewakili tanggal, bukan momen).
+- **Validasi**: harga ≤ 0 dibuang; duplikat (symbol, tanggal) disimpan yang terakhir; lonjakan harian di atas ambang per kelas aset (saham 35%, kripto 50%, komoditas 20%, indeks 15%, kurs 10%) **ditandai** `is_outlier: true`, tidak dibuang. Semua temuan dicatat di `pipeline_runs.issues`.
 
 ## 6. Rancangan database (MongoDB)
 
 | Koleksi | Jenis | Isi |
 |---|---|---|
-| `instruments` | Reguler | Master aset: `symbol` (unique), `source_ticker`, nama, `asset_class`, sektor, mata uang asli, sumber, `first_date`, aktif |
-| `prices_daily` | Time-Series (`timeField: timestamp`, `metaField: metadata`, granularity `hours`) | `{timestamp, metadata: {symbol, asset_class, sector, source}, open, high, low, close, adj_close, volume, currency, close_native, adj_close_native, native_currency, is_filled}` |
-| `benchmarks_daily` | Time-Series | IHSG, indeks IDX30 |
-| `fx_daily` | Time-Series | Kurs USD/IDR |
+| `instruments` | Reguler | Master aset: `symbol` (unique), `source_ticker`, nama, `asset_class`, sektor, mata uang asli, sumber, `first_date`, `last_date`, `kind` (`asset`/`benchmark`/`fx`), `active` |
+| `prices_daily` | Time-Series (`timeField: timestamp`, `metaField: metadata`, granularity `hours`) | `{timestamp, metadata: {symbol, asset_class, sector, source}, open, high, low, close, adj_close, volume, currency, close_native, adj_close_native, native_currency, is_filled, is_outlier}`. Harga dalam IDR; `*_native` = harga asli |
+| `benchmarks_daily` | Time-Series | IHSG |
+| `fx_daily` | Time-Series | Kurs USD/IDR: `{timestamp, metadata, rate, is_filled, is_outlier}` |
 | `index_constituents` | Reguler | `{index: "IDX30", effective_from, effective_to, symbols: [...]}` (diisi manual) |
 | `market_summary` | Reguler | Hasil turunan "Pasar hari ini" per tanggal |
 | `simulations` | Reguler | Parameter + hasil simulasi; hash `params` untuk caching |
@@ -155,7 +160,7 @@ Berbagi: seluruh parameter simulasi di-*encode* ke **URL** (query string) sehing
 
 ### P0 — Pasar hari ini (Beranda)
 - "Data per penutupan DD MMM YYYY".
-- IHSG & IDX30, top gainers/losers IDX30, ringkasan kripto dan komoditas.
+- IHSG, top gainers/losers saham dalam universe, ringkasan kripto dan komoditas.
 - Filter periode grafik; klik sektor → daftar saham di sektor itu.
 
 ### P0 — Eksplorasi instrumen
@@ -256,7 +261,7 @@ TypeScript (frontend)
 | Q1 | Streaming tanpa intraday? | Kafka sebagai jalur event EOD (`prices.eod`), consumer memuat ke MongoDB, plus mode replay untuk demo |
 | Q2 | Sumber data? | Yahoo Finance untuk semua: saham, kripto, emas/perak global (`GC=F`, `SI=F`), kurs `IDR=X` |
 | Q3 | Mata uang dasar? | IDR saja; aset USD dikonversi kurs harian |
-| Q4 | Konstituen IDX30? | Konstituen terkini; riwayat dicatat manual di `index_constituents` |
+| Q4 | Konstituen IDX30? | IDX30 hanya untuk daftar saham awal (bukan benchmark); daftar di `etl/seed/instruments.csv` |
 | Q5 | Kalender & basis metrik? | Kalender hari bursa IDX; metrik risiko dari return bulanan; jadwal ETL 18:00 WIB |
 | Q6 | Adjusted close? | Ya, `adj_close` |
 | Q7 | Prioritas fitur? | Seperti §7, dengan **Analisis aset naik ke P0** |
@@ -268,4 +273,6 @@ TypeScript (frontend)
 
 ### Masih terbuka
 - **H1**: penyedia hosting publik (VPS mana, domain, HTTPS).
-- **H2**: ticker Yahoo untuk indeks IDX30. Perlu dicek ketersediaannya; bila tidak ada, benchmark IDX30 dihitung sendiri dari konstituen atau dihapus.
+
+### Selesai
+- **H2** (1 Des 2026): tidak ada benchmark IDX30. IDX30 hanya menentukan saham awal; benchmark cukup IHSG.

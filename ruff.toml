@@ -3,3 +3,7 @@ line-length = 100
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "BLE"]
+
+[lint.isort]
+known-first-party = ["app", "etl", "streaming"]
+known-third-party = ["airflow"]

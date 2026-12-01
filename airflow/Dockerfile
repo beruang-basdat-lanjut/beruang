@@ -10,8 +10,8 @@ USER root
 RUN mkdir -p /opt/airflow/state && chown -R airflow:0 /opt/airflow/state
 USER airflow
 
+# Metadata DB connection comes from docker-compose (Postgres in the airflow-db service).
 ENV AIRFLOW_HOME=/opt/airflow \
-    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE=/opt/airflow/state/passwords.json \
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/state/airflow.db
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE=/opt/airflow/state/passwords.json
 
 ENTRYPOINT ["/opt/beruang-entrypoint.sh"]

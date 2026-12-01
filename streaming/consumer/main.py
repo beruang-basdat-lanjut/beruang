@@ -1,7 +1,7 @@
 """Kafka consumer: reads EOD price events from `prices.eod` and loads them into MongoDB.
 
-Scaffold only: it consumes and logs. The idempotent load into `prices_daily` is the
-next feature (AGENTS.md section 4, step 4).
+Offsets are committed only after a batch is written, so a crash re-delivers the batch and the
+idempotent loader makes that harmless (at-least-once delivery, exactly-once effect).
 """
 
 import json
@@ -9,11 +9,17 @@ import logging
 import os
 import signal
 import sys
+from typing import Any
 
 from confluent_kafka import Consumer, KafkaError
+from pymongo import MongoClient
+
+from streaming.loader import load_events
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("consumer")
+
+BATCH_SIZE = int(os.environ.get("CONSUMER_BATCH_SIZE", "1000"))
 
 _running = True
 
@@ -25,6 +31,10 @@ def _stop(*_: object) -> None:
 
 def main() -> int:
     topic = os.environ.get("KAFKA_TOPIC_PRICES", "prices.eod")
+    mongo: MongoClient[dict[str, Any]] = MongoClient(
+        os.environ.get("MONGO_URI", "mongodb://localhost:27017"), tz_aware=True
+    )
+    db = mongo[os.environ.get("MONGO_DB", "beruang")]
     consumer = Consumer(
         {
             "bootstrap.servers": os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092"),
@@ -40,20 +50,27 @@ def main() -> int:
 
     try:
         while _running:
-            msg = consumer.poll(1.0)
-            if msg is None:
+            msgs = consumer.consume(num_messages=BATCH_SIZE, timeout=1.0)
+            if not msgs:
                 continue
-            if msg.error():
-                if msg.error().code() != KafkaError._PARTITION_EOF:
-                    log.error("kafka error: %s", msg.error())
-                continue
-            event = json.loads(msg.value())
-            # TODO: idempotent load into prices_daily.
-            # Time-series collections: delete-then-insert by (symbol, timestamp).
-            log.info("received %s %s", event.get("symbol"), event.get("timestamp"))
-            consumer.commit(message=msg, asynchronous=False)
+            events = []
+            for msg in msgs:
+                err = msg.error()
+                if err is not None:
+                    if err.code() != KafkaError._PARTITION_EOF:
+                        log.error("kafka error: %s", err)
+                    continue
+                try:
+                    events.append(json.loads(msg.value()))
+                except (ValueError, TypeError):
+                    log.exception("skipping malformed message at offset %s", msg.offset())
+            if events:
+                counts = load_events(db, events)
+                log.info("loaded %d events: %s", len(events), counts)
+            consumer.commit(asynchronous=False)
     finally:
         consumer.close()
+        mongo.close()
     return 0
 
 

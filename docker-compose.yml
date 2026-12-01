@@ -105,11 +105,31 @@ services:
       kafka-init:
         condition: service_completed_successfully
 
+  # Airflow's own metadata store (DAG/task state only, no project data). SQLite cannot handle
+  # parallel task execution, which made tasks get stuck in "queued".
+  airflow-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-change-me-airflow-db}
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   airflow:
     build: ./airflow
     restart: unless-stopped
     environment:
       <<: *common-env
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-change-me-airflow-db}@airflow-db:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "4"
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Jakarta
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
@@ -117,15 +137,21 @@ services:
       AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-change-me-airflow}
       PYTHONPATH: /opt/beruang
+      SAMPLE_DATA_DIR: /opt/beruang/sample-data
+      BACKFILL_START_DATE: ${BACKFILL_START_DATE:-2015-01-01}
+      BOOTSTRAP_SOURCE: ${BOOTSTRAP_SOURCE:-sample}
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./etl:/opt/beruang/etl
       - ./streaming:/opt/beruang/streaming
-      - ./sample-data:/opt/beruang/sample-data:ro
+      - ./scripts:/opt/beruang/scripts
+      - ./sample-data:/opt/beruang/sample-data
       - airflow-data:/opt/airflow/state
     ports:
       - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
     depends_on:
+      airflow-db:
+        condition: service_healthy
       mongo:
         condition: service_healthy
       minio:
@@ -164,3 +190,4 @@ volumes:
   minio-data:
   kafka-data:
   airflow-data:
+  airflow-db-data:
