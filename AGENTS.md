@@ -235,7 +235,11 @@ TypeScript (frontend)
 - Scraping situs pihak ketiga hanya bila diizinkan ketentuan situs tersebut; utamakan API/library.
 - Setiap perubahan harus tetap lolos `docker compose up` dari awal di mesin bersih.
 - **Siap hosting publik**: jangan hardcode `localhost`, port, atau URL. Semua lewat env var (mis. `VITE_API_BASE_URL`, `CORS_ORIGINS`). Layanan admin (Airflow UI, MinIO console, Kafka) jangan diekspos publik tanpa autentikasi. Batasi kebutuhan RAM total (target ≤ 8 GB).
-- Perintah (diisi setelah kode ada): `docker compose up`, `pytest`, `npm test`, `npm run lint`.
+- Perintah:
+  - Semua layanan: `docker compose up -d --build` (tanpa `.env` pun jalan; cek `curl localhost:3000/api/health/ready`).
+  - Backend (di `backend/`): `pytest`, `ruff check ..`, `ruff format --check ..`, `mypy app`.
+  - Frontend (di `frontend/`): `npm test`, `npm run lint`, `npm run build`.
+- Image MinIO resmi (`minio/minio`) sudah tidak dipublikasikan; compose memakai `bitnamilegacy/minio` yang di-pin. Jangan ganti ke tag `latest`.
 
 ## 12. Jadwal (dari rencana proyek)
 
