@@ -132,3 +132,99 @@ export const getPipelineRuns = (limit = 30) =>
 export const getPipelineRun = (runId: string) =>
   getJson<PipelineRunDetail>(`/pipeline/runs/${encodeURIComponent(runId)}`);
 export const getPipelineStatus = () => getJson<PipelineStatus>("/pipeline/status");
+
+// ---------- instruments & backtest ----------
+
+export interface Instrument {
+  symbol: string;
+  name: string;
+  kind: "asset" | "benchmark" | "fx";
+  asset_class: string;
+  sector: string | null;
+  currency: string;
+  first_date: string | null;
+  last_date: string | null;
+}
+
+export const getInstruments = (kind = "asset") =>
+  getJson<Instrument[]>(`/instruments${qs({ kind })}`);
+
+export interface YearReturn {
+  year: number;
+  value: number;
+  partial: boolean;
+}
+
+export interface BacktestMetrics {
+  final_value: number;
+  total_contributions: number;
+  total_return: number;
+  cagr: number | null;
+  volatility: number | null;
+  max_drawdown: number;
+  max_drawdown_peak: string | null;
+  max_drawdown_trough: string | null;
+  max_drawdown_recovery: string | null;
+  sharpe: number | null;
+  sortino: number | null;
+  best_year: YearReturn | null;
+  worst_year: YearReturn | null;
+  correlation_benchmark: number | null;
+}
+
+export interface AssetSeries {
+  symbol: string;
+  values: number[];
+}
+
+export interface BacktestSeries {
+  key: string;
+  name: string;
+  kind: "portfolio" | "benchmark";
+  weights: {
+    symbol: string;
+    name: string;
+    asset_class: string;
+    sector: string | null;
+    weight: number;
+  }[];
+  values: number[];
+  drawdown: number[];
+  metrics: BacktestMetrics;
+  annual: YearReturn[];
+  monthly: { year: number; month: number; value: number }[];
+  holdings: AssetSeries[];
+}
+
+export interface BacktestResult {
+  data_as_of: string;
+  requested_start: string;
+  start: string;
+  end: string;
+  truncated: boolean;
+  late_assets: { symbol: string; name: string; first_date: string | null }[];
+  rebalance: string;
+  risk_free: number;
+  dates: string[];
+  series: BacktestSeries[];
+  prices: AssetSeries[];
+  filled: AssetSeries[];
+  cached: boolean;
+}
+
+export async function postBacktest(body: unknown): Promise<BacktestResult> {
+  const resp = await fetch(`${BASE}/backtest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await resp.json().catch(() => null);
+  if (!resp.ok) {
+    const detail = data?.detail;
+    const msg = Array.isArray(detail)
+      ? detail.map((d: { msg: string }) => d.msg.replace(/^Value error, /, "")).join("; ")
+      : (detail ?? `HTTP ${resp.status}`);
+    throw new ApiError(resp.status, msg);
+  }
+  return data as BacktestResult;
+}

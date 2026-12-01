@@ -9,6 +9,9 @@ export interface ChartTheme {
   grid: string;
   axis: string;
   series1: string;
+  series: string[]; // categorical slots 1-3 (portfolios)
+  bench: string;
+  classes: Record<string, string>; // asset class -> color (slots 7, 4, 5)
   pos: string;
   neg: string;
   font: string;
@@ -25,6 +28,13 @@ function readTheme(): ChartTheme {
     grid: v("--grid"),
     axis: v("--axis"),
     series1: v("--series-1"),
+    series: [v("--series-1"), v("--series-2"), v("--series-3")],
+    bench: v("--series-bench"),
+    classes: {
+      stock: v("--class-stock"),
+      commodity: v("--class-commodity"),
+      crypto: v("--class-crypto"),
+    },
     pos: v("--pos"),
     neg: v("--neg"),
     font: v("--font"),

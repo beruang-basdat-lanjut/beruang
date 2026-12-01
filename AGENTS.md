@@ -189,6 +189,7 @@ Semua metrik ada di `backend/app/analytics/` sebagai **fungsi murni** (tanpa I/O
 - Unit per aset: `unit = (modal × bobot) / harga_awal`; nilai harian = Σ(unit × harga hari itu). Jika tanggal mulai bukan hari bursa IDX, pakai hari bursa berikutnya.
 - Return: `r_t = P_t / P_{t-1} - 1` dari `adj_close` (dalam IDR).
 - CAGR: `(V_akhir / V_awal)^(1/tahun) - 1`, `tahun = hari_kalender / 365.25`.
+- **Dengan kontribusi berkala**, semua metrik memakai *time-weighted return* (TWR): `r_t = (V_t - setoran_t) / V_{t-1} - 1`, sehingga setoran tidak dihitung sebagai pertumbuhan. Tanpa kontribusi, TWR identik dengan rumus CAGR di atas. Total setoran ditampilkan terpisah.
 - **Basis metrik risiko: return bulanan** (sama seperti Portfolio Visualizer).
 - Volatilitas: `std(return_bulanan) × √12`.
 - Max drawdown: penurunan terbesar dari puncak sebelumnya ke titik terendah (dihitung dari nilai harian).
