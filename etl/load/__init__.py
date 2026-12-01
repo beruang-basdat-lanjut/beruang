@@ -77,6 +77,14 @@ def refresh_first_dates(db: Db) -> None:
             db.instruments.bulk_write(ops)
 
 
+def upsert_market_summary(db: Db, summary: dict[str, Any]) -> None:
+    db.market_summary.replace_one(
+        {"date": summary["date"]},
+        {**summary, "generated_at": datetime.now(UTC)},
+        upsert=True,
+    )
+
+
 def latest_date(db: Db) -> datetime | None:
     """Most recent stock trading date loaded (None when empty)."""
     doc = db.prices_daily.find_one(

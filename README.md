@@ -82,4 +82,11 @@ npm run lint
 
 ## Status
 
-Pipeline data sudah berjalan dari ujung ke ujung. Fitur aplikasi (API & halaman) belum dibuat (lihat AGENTS.md §7).
+| Halaman | Isi |
+|---|---|
+| **Pasar hari ini** (`/`) | IHSG dengan filter periode, top gainers/losers, perubahan per sektor (klik sektor → daftar saham → klik saham → grafik harga), kripto & komoditas |
+| **Pipeline** (`/pipeline`) | Jumlah dokumen per koleksi, kesegaran data, lag consumer Kafka, riwayat run (klik batang/baris → detail & temuan validasi) |
+
+Belum dibuat: Simulator backtest, Eksplorasi instrumen, Analisis aset (lihat AGENTS.md §7).
+
+API (Swagger di http://localhost:8000/docs): `/api/instruments`, `/api/market/summary`, `/api/market/series/{symbol}?period=1Y`, `/api/pipeline/status`, `/api/pipeline/runs`, `/api/pipeline/runs/{run_id}`.

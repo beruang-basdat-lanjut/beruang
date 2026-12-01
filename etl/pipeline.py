@@ -12,6 +12,7 @@ from pymongo import MongoClient
 
 from etl import load, runs
 from etl.config import get_settings
+from etl.derive import build_market_summary
 from etl.extract import Source, fetch, raw_key
 from etl.instruments import load_seed
 from etl.lake import Lake
@@ -145,12 +146,45 @@ def wait_consumed(timeout_s: int = 1800, poll_s: float = 2.0) -> int:
         time.sleep(poll_s)
 
 
+def derive_market_summary(lookback_days: int = 14) -> str | None:
+    """Rebuild `market_summary` for the latest stock trading date. Returns that date."""
+    d = db()
+    last = load.latest_date(d)
+    if last is None:
+        return None
+    since = last - timedelta(days=lookback_days)
+    frames = []
+    for coll in ("prices_daily", "benchmarks_daily"):
+        docs = d[coll].find(
+            {"timestamp": {"$gte": since}},
+            {
+                "_id": 0,
+                "timestamp": 1,
+                "metadata.symbol": 1,
+                "close": 1,
+                "volume": 1,
+                "close_native": 1,
+            },
+        )
+        frames.append(pd.json_normalize(list(docs)))
+    rows = pd.concat(frames, ignore_index=True).rename(columns={"metadata.symbol": "symbol"})
+    rows["date"] = pd.to_datetime(rows["timestamp"]).dt.strftime("%Y-%m-%d")
+    summary = build_market_summary(rows, load_seed())
+    if summary is None:
+        return None
+    load.upsert_market_summary(d, summary)
+    log.info("market_summary rebuilt for %s", summary["date"])
+    return str(summary["date"])
+
+
 def finish(run_id: str, results: list[dict[str, Any]]) -> None:
     d = db()
     seed = load_seed()
     load.upsert_instruments(d, seed)
     load.upsert_initial_universe(d, seed, INITIAL_UNIVERSE_DATE)
     load.refresh_first_dates(d)
+    summary_date = derive_market_summary()
+    runs.update_run(d, run_id, market_summary_date=summary_date)
     totals = {
         k: sum(int(r.get(k, 0)) for r in results)
         for k in ("raw_rows", "clean_rows", "events", "issues")

@@ -8,6 +8,9 @@ class Settings(BaseSettings):
 
     mongo_uri: str = "mongodb://localhost:27017"
     mongo_db: str = "beruang"
+    kafka_bootstrap_servers: str = "localhost:9092"
+    kafka_topic_prices: str = "prices.eod"
+    kafka_group_id: str = "prices-loader"
     # Comma-separated; empty means same-origin only (frontend proxies /api via nginx).
     cors_origins: str = ""
 

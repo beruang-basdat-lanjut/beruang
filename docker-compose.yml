@@ -11,6 +11,7 @@ x-common-env: &common-env
   MONGO_DB: ${MONGO_DB:-beruang}
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   KAFKA_TOPIC_PRICES: ${KAFKA_TOPIC_PRICES:-prices.eod}
+  KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-prices-loader}
   MINIO_ENDPOINT: minio:9000
   MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-beruang}
   MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio}
@@ -98,7 +99,6 @@ services:
     restart: unless-stopped
     environment:
       <<: *common-env
-      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-prices-loader}
     depends_on:
       mongo:
         condition: service_healthy

@@ -1,15 +1,134 @@
 // Relative base by default so the same build works locally and on any host.
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const resp = await fetch(`${BASE}${path}`);
+  const body = await resp.json().catch(() => null);
+  if (!resp.ok) {
+    throw new ApiError(resp.status, body?.detail ?? `HTTP ${resp.status}`);
+  }
+  return body as T;
+}
+
+const qs = (params: Record<string, string | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) p.set(k, v);
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+
+// ---------- types (mirror backend/app/schemas) ----------
+
+export interface Quote {
+  symbol: string;
+  name: string;
+  date: string;
+  close: number;
+  prev_close: number | null;
+  change_pct: number | null;
+}
+
+export interface StockQuote extends Quote {
+  sector: string | null;
+  volume: number | null;
+  stale: boolean;
+}
+
+export interface OtherQuote extends Quote {
+  asset_class: string;
+  close_native: number | null;
+  native_currency: string | null;
+}
+
+export interface SectorStat {
+  sector: string;
+  avg_change_pct: number;
+  count: number;
+  advancers: number;
+  decliners: number;
+}
+
+export interface MarketSummary {
+  date: string;
+  generated_at: string | null;
+  benchmarks: Quote[];
+  stocks: StockQuote[];
+  sectors: SectorStat[];
+  others: OtherQuote[];
+  breadth: { advancers: number; decliners: number; unchanged: number };
+  gainers: StockQuote[];
+  losers: StockQuote[];
+}
+
+export type Period = "1M" | "3M" | "6M" | "YTD" | "1Y" | "3Y" | "5Y" | "MAX";
+
+export interface Series {
+  symbol: string;
+  name: string;
+  period: Period;
+  points: { date: string; close: number }[];
+}
+
+export interface Issue {
+  rule: string;
+  symbol: string | null;
+  date: string | null;
+  detail: string;
+}
+
+export interface PipelineRun {
+  run_id: string;
+  dag_id: string;
+  status: string;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_s: number | null;
+  window: { start: string; end: string } | null;
+  sources: string[];
+  rows: { raw_rows: number; clean_rows: number; events: number; issues: number } | null;
+  issue_count: number;
+  error: string | null;
+  market_summary_date: string | null;
+}
+
+export interface PipelineRunDetail extends PipelineRun {
+  issues: Issue[];
+}
+
+export interface PipelineStatus {
+  collections: Record<string, number>;
+  freshness: { collection: string; asset_class: string; last_date: string; symbols: number }[];
+  kafka: {
+    topic: string;
+    group: string;
+    lag: number | null;
+    partitions: Record<string, number>;
+    error: string | null;
+  };
+}
+
+// ---------- endpoints ----------
+
 export interface ReadyStatus {
   status: "ok" | "error";
   mongo: string;
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  const resp = await fetch(`${BASE}${path}`);
-  if (!resp.ok && resp.status !== 503) throw new Error(`HTTP ${resp.status}`);
-  return (await resp.json()) as T;
-}
-
 export const getReady = () => getJson<ReadyStatus>("/health/ready");
+export const getMarketSummary = () => getJson<MarketSummary>("/market/summary");
+export const getSeries = (symbol: string, period: Period) =>
+  getJson<Series>(`/market/series/${encodeURIComponent(symbol)}${qs({ period })}`);
+export const getPipelineRuns = (limit = 30) =>
+  getJson<PipelineRun[]>(`/pipeline/runs${qs({ limit: String(limit) })}`);
+export const getPipelineRun = (runId: string) =>
+  getJson<PipelineRunDetail>(`/pipeline/runs/${encodeURIComponent(runId)}`);
+export const getPipelineStatus = () => getJson<PipelineStatus>("/pipeline/status");

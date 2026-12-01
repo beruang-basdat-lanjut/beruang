@@ -1,16 +1,29 @@
-import Home from "./pages/Home";
+import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import MarketPage from "./pages/MarketPage";
+import PipelinePage from "./pages/PipelinePage";
 
 export default function App() {
   return (
-    <main
-      style={{ fontFamily: "system-ui, sans-serif", maxWidth: 960, margin: "0 auto", padding: 16 }}
-    >
-      <h1>Beruang</h1>
-      <p>Simulasi dan analisis portofolio untuk aset Indonesia.</p>
-      <Home />
-      <footer style={{ marginTop: 32, fontSize: 12, opacity: 0.7 }}>
+    <BrowserRouter>
+      <header className="topbar">
+        <span className="brand">Beruang</span>
+        <nav className="nav">
+          <NavLink to="/" end>
+            Pasar hari ini
+          </NavLink>
+          <NavLink to="/pipeline">Pipeline</NavLink>
+        </nav>
+      </header>
+      <main>
+        <Routes>
+          <Route path="/" element={<MarketPage />} />
+          <Route path="/pipeline" element={<PipelinePage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <footer className="disclaimer">
         Bukan saran investasi. Hasil masa lalu tidak menjamin hasil masa depan.
       </footer>
-    </main>
+    </BrowserRouter>
   );
 }
