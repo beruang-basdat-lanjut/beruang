@@ -1,0 +1,40 @@
+symbol,source_ticker,name,kind,asset_class,sector,currency,source
+AADI.JK,AADI.JK,Adaro Andalan Indonesia,asset,stock,Energi,IDR,yahoo
+ADRO.JK,ADRO.JK,Alamtri Resources Indonesia,asset,stock,Energi,IDR,yahoo
+AMMN.JK,AMMN.JK,Amman Mineral Internasional,asset,stock,Barang Baku,IDR,yahoo
+AMRT.JK,AMRT.JK,Sumber Alfaria Trijaya,asset,stock,Barang Konsumen Primer,IDR,yahoo
+ANTM.JK,ANTM.JK,Aneka Tambang,asset,stock,Barang Baku,IDR,yahoo
+ASII.JK,ASII.JK,Astra International,asset,stock,Perindustrian,IDR,yahoo
+BBCA.JK,BBCA.JK,Bank Central Asia,asset,stock,Keuangan,IDR,yahoo
+BBNI.JK,BBNI.JK,Bank Negara Indonesia,asset,stock,Keuangan,IDR,yahoo
+BBRI.JK,BBRI.JK,Bank Rakyat Indonesia,asset,stock,Keuangan,IDR,yahoo
+BMRI.JK,BMRI.JK,Bank Mandiri,asset,stock,Keuangan,IDR,yahoo
+BRIS.JK,BRIS.JK,Bank Syariah Indonesia,asset,stock,Keuangan,IDR,yahoo
+BRPT.JK,BRPT.JK,Barito Pacific,asset,stock,Barang Baku,IDR,yahoo
+CPIN.JK,CPIN.JK,Charoen Pokphand Indonesia,asset,stock,Barang Konsumen Primer,IDR,yahoo
+EXCL.JK,EXCL.JK,XLSmart Telecom Sejahtera,asset,stock,Infrastruktur,IDR,yahoo
+GOTO.JK,GOTO.JK,GoTo Gojek Tokopedia,asset,stock,Teknologi,IDR,yahoo
+ICBP.JK,ICBP.JK,Indofood CBP Sukses Makmur,asset,stock,Barang Konsumen Primer,IDR,yahoo
+INCO.JK,INCO.JK,Vale Indonesia,asset,stock,Barang Baku,IDR,yahoo
+INDF.JK,INDF.JK,Indofood Sukses Makmur,asset,stock,Barang Konsumen Primer,IDR,yahoo
+INKP.JK,INKP.JK,Indah Kiat Pulp & Paper,asset,stock,Barang Baku,IDR,yahoo
+ISAT.JK,ISAT.JK,Indosat,asset,stock,Infrastruktur,IDR,yahoo
+KLBF.JK,KLBF.JK,Kalbe Farma,asset,stock,Kesehatan,IDR,yahoo
+MBMA.JK,MBMA.JK,Merdeka Battery Materials,asset,stock,Barang Baku,IDR,yahoo
+MDKA.JK,MDKA.JK,Merdeka Copper Gold,asset,stock,Barang Baku,IDR,yahoo
+MEDC.JK,MEDC.JK,Medco Energi Internasional,asset,stock,Energi,IDR,yahoo
+PGAS.JK,PGAS.JK,Perusahaan Gas Negara,asset,stock,Energi,IDR,yahoo
+PTBA.JK,PTBA.JK,Bukit Asam,asset,stock,Energi,IDR,yahoo
+SMGR.JK,SMGR.JK,Semen Indonesia,asset,stock,Barang Baku,IDR,yahoo
+TLKM.JK,TLKM.JK,Telkom Indonesia,asset,stock,Infrastruktur,IDR,yahoo
+UNTR.JK,UNTR.JK,United Tractors,asset,stock,Perindustrian,IDR,yahoo
+UNVR.JK,UNVR.JK,Unilever Indonesia,asset,stock,Barang Konsumen Primer,IDR,yahoo
+BTC,BTC-USD,Bitcoin,asset,crypto,,USD,yahoo
+ETH,ETH-USD,Ethereum,asset,crypto,,USD,yahoo
+BNB,BNB-USD,BNB,asset,crypto,,USD,yahoo
+XRP,XRP-USD,XRP,asset,crypto,,USD,yahoo
+SOL,SOL-USD,Solana,asset,crypto,,USD,yahoo
+GOLD,GC=F,Emas (global),asset,commodity,,USD,yahoo
+SILVER,SI=F,Perak (global),asset,commodity,,USD,yahoo
+JKSE,^JKSE,IHSG,benchmark,index,,IDR,yahoo
+USDIDR,IDR=X,Kurs USD/IDR,fx,fx,,IDR,yahoo

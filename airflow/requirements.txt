@@ -1,0 +1,5 @@
+yfinance==0.2.61
+minio==7.2.15
+confluent-kafka==2.10.0
+pymongo==4.13.0
+cffi<2.0.0  # keep compatible with packages preinstalled in the Airflow image
