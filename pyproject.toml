@@ -1,0 +1,5 @@
+# Test config for the ETL and streaming packages (backend has its own pyproject).
+#   pip install -r etl/requirements-dev.txt && pytest
+[tool.pytest.ini_options]
+testpaths = ["etl/tests", "streaming/tests"]
+pythonpath = ["."]
