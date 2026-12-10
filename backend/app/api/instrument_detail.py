@@ -1,8 +1,7 @@
 from datetime import UTC, datetime
-import re
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 
 from app.db import get_db
 from app.schemas import InstrumentDetail, Point, Series
