@@ -19,6 +19,7 @@ router = APIRouter(prefix="/pipeline", tags=["pipeline"])
 
 COLLECTIONS = [
     "instruments",
+    "instrument_details",
     "prices_daily",
     "benchmarks_daily",
     "fx_daily",

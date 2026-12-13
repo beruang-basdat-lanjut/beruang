@@ -29,6 +29,16 @@ class Series(BaseModel):
     name: str
     period: str
     points: list[Point]
+    
+
+class InstrumentDetail(BaseModel):
+    symbol: str
+    name: str
+    description: str
+    sector: str
+    ipo_date: str | None = None
+    num_of_shares: float
+    series: Series
 
 
 class Quote(BaseModel):
