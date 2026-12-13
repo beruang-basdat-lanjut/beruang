@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { EChartsOption } from "echarts";
 
 import {
   getPipelineRun,
@@ -7,8 +6,6 @@ import {
   getPipelineStatus,
   type PipelineRun,
 } from "../api/client";
-import EChart from "../charts/EChart";
-import { axisLabelMono, chartColors, tooltipShell } from "../charts/theme";
 import ApiStatus from "../components/ApiStatus";
 import Drawer from "../components/Drawer";
 import PageHeader from "../components/PageHeader";
@@ -33,21 +30,46 @@ const statusTone: Record<RunStatus, "success" | "warning" | "danger" | "info"> =
 
 const sourceLabel: Record<string, string> = {
   yahoo: "Yahoo Finance",
-  sample: "Sample fallback",
-  replay: "Replay",
-  bootstrap: "Bootstrap",
+  sample: "Data cadangan",
+  replay: "Kirim ulang histori",
+  bootstrap: "Pemuatan awal",
 };
 
-const COLLECTION_NOTES: Record<string, { kind: string; note: string }> = {
-  instruments: { kind: "reguler", note: "Master aset" },
-  instrument_details: { kind: "reguler", note: "Deskripsi saham" },
-  prices_daily: { kind: "time-series", note: "Harga harian aset" },
-  benchmarks_daily: { kind: "time-series", note: "IHSG" },
-  fx_daily: { kind: "time-series", note: "Kurs USD/IDR" },
-  index_constituents: { kind: "reguler", note: "Anggota IDX30 awal" },
-  market_summary: { kind: "reguler", note: "Ringkasan pasar" },
-  pipeline_runs: { kind: "reguler", note: "Audit ETL" },
-  simulations: { kind: "reguler", note: "Cache hasil backtest" },
+const dagLabel: Record<string, string> = {
+  bootstrap: "Pemuatan awal",
+  eod_pipeline: "Pembaruan harian",
+  backfill: "Pengisian histori",
+  replay: "Kirim ulang histori",
+};
+
+const assetClassLabel: Record<string, string> = {
+  stock: "Saham",
+  crypto: "Kripto",
+  commodity: "Komoditas",
+  index: "Indeks",
+  fx: "Kurs",
+};
+
+/** What each stored dataset is, in words users understand. */
+const COLLECTION_INFO: Record<string, { kind: "histori" | "katalog"; note: string }> = {
+  instruments: { kind: "katalog", note: "Daftar aset yang bisa dipilih" },
+  instrument_details: { kind: "katalog", note: "Deskripsi tiap saham" },
+  prices_daily: { kind: "histori", note: "Harga harian saham, kripto, dan komoditas" },
+  benchmarks_daily: { kind: "histori", note: "Harga harian IHSG" },
+  fx_daily: { kind: "histori", note: "Kurs USD/IDR harian" },
+  index_constituents: { kind: "katalog", note: "Daftar awal anggota IDX30" },
+  market_summary: { kind: "katalog", note: "Ringkasan pasar per hari" },
+  pipeline_runs: { kind: "katalog", note: "Riwayat pembaruan data" },
+  simulations: { kind: "katalog", note: "Hasil simulasi yang pernah dijalankan" },
+};
+
+const issueLabel: Record<string, string> = {
+  unknown_ticker: "Aset tidak dikenal",
+  duplicate: "Data ganda",
+  non_positive_price: "Harga tidak valid",
+  spike: "Lonjakan tak wajar",
+  no_fx_rate: "Kurs tidak tersedia",
+  source_fallback: "Sumber cadangan dipakai",
 };
 
 type RunFilter = "all" | RunStatus;
@@ -64,53 +86,30 @@ function statusOf(run: PipelineRun): RunStatus {
   return "running";
 }
 
-function lagChartOption(partitions: Record<string, number>): EChartsOption {
-  const entries = Object.entries(partitions);
-  return {
-    animationDuration: 400,
-    grid: { left: 8, right: 12, top: 16, bottom: 26, containLabel: true },
-    tooltip: {
-      ...tooltipShell,
-      trigger: "axis",
-      axisPointer: { type: "shadow" },
-      formatter: (params: unknown) => {
-        const item = (Array.isArray(params) ? params : [params])[0] as
-          | { name?: string; value?: number }
-          | undefined;
-        return `<div style="font-family:'Azeret Mono',monospace;font-size:11px;opacity:.7">Partisi ${item?.name ?? ""}</div><strong>${formatNumber(Number(item?.value ?? 0))} event</strong>`;
-      },
-    },
-    xAxis: {
-      type: "category",
-      data: entries.map(([partition]) => partition),
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { ...axisLabelMono },
-    },
-    yAxis: {
-      type: "value",
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: {
-        ...axisLabelMono,
-        formatter: (value: string | number) => formatNumber(Number(value)),
-      },
-      splitLine: { lineStyle: { color: chartColors.grid, type: "dashed" } },
-    },
-    series: [
-      {
-        name: "Lag",
-        type: "bar",
-        data: entries.map(([, lag]) => lag),
-        barWidth: 22,
-        itemStyle: { color: chartColors.amber, borderRadius: [2, 2, 0, 0] },
-      },
-    ],
-  };
+function dagName(dagId: string): string {
+  return dagLabel[dagId] ?? dagId;
+}
+
+function sourceName(source: string): string {
+  return sourceLabel[source] ?? source;
+}
+
+function issueName(rule: string): string {
+  return issueLabel[rule] ?? rule;
+}
+
+function freshnessTone(lastDate: string): "ok" | "warn" | "stale" {
+  const today = new Date().toISOString().slice(0, 10);
+  const days = Math.round(
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastDate}T00:00:00Z`)) / 86_400_000,
+  );
+  if (days <= 2) return "ok";
+  if (days <= 7) return "warn";
+  return "stale";
 }
 
 export default function Pipeline() {
-  usePageTitle("Pipeline monitor");
+  usePageTitle("Status data");
   const [filter, setFilter] = useState<RunFilter>("all");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
@@ -124,118 +123,102 @@ export default function Pipeline() {
   const runList = (runs.data ?? []).filter((run) => filter === "all" || statusOf(run) === filter);
   const lastRun = runs.data?.[0] ?? null;
   const s = status.data;
-  const kafka = s?.kafka;
-  const lagTotal = kafka?.lag ?? 0;
-  const timeSeriesCount = s
-    ? Object.keys(s.collections).filter((name) => COLLECTION_NOTES[name]?.kind === "time-series")
-        .length
-    : 0;
+  const totalDocs = s ? Object.values(s.collections).reduce((sum, count) => sum + count, 0) : null;
   const selectedRun = detail.data;
-
-  const freshnessTone = (lastDate: string): "ok" | "warn" | "stale" => {
-    const today = new Date().toISOString().slice(0, 10);
-    const days = Math.round(
-      (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastDate}T00:00:00Z`)) / 86_400_000,
-    );
-    if (days <= 2) return "ok";
-    if (days <= 7) return "warn";
-    return "stale";
-  };
 
   return (
     <div className="page pipeline-page">
       <PageHeader
-        title="Pipeline monitor"
-        description="Riwayat run ETL, isi koleksi MongoDB, kesegaran data, dan lag consumer Kafka. Semua angka dibaca langsung dari API backend."
+        title="Status data"
+        description="Seberapa segar data di aplikasi ini: kapan terakhir diperbarui, apa saja yang tersimpan, dan apakah pembaruan berjalan lancar."
         meta={
           <>
             <span className="eod-pill">
               <span className="live-dot" aria-hidden="true" />
-              Diperbarui otomatis tiap 20 detik
+              Halaman ini menyegarkan diri tiap 20 detik
             </span>
-            <span className="meta-note">Zona waktu Asia/Jakarta</span>
+            <span className="meta-note">Waktu mengikuti Jakarta (WIB)</span>
           </>
         }
       />
 
       <section className="pipeline-hero">
         <div className="pipeline-hero-main">
-          <span className="pipeline-kicker">Run terakhir</span>
+          <span className="pipeline-kicker">Pembaruan terakhir</span>
           <div className="pipeline-hero-status">
             {lastRun ? (
               <>
                 <strong>{statusLabel[statusOf(lastRun)]}</strong>
-                <StatusPill tone={statusTone[statusOf(lastRun)]}>{lastRun.dag_id}</StatusPill>
+                <StatusPill tone={statusTone[statusOf(lastRun)]}>
+                  {dagName(lastRun.dag_id)}
+                </StatusPill>
               </>
             ) : (
-              <strong>{runs.loading ? "Memuat…" : "Belum ada run"}</strong>
+              <strong>{runs.loading ? "Memuat…" : "Belum ada pembaruan"}</strong>
             )}
           </div>
           {lastRun ? (
             <p>
               {lastRun.started_at ? formatDateTime(lastRun.started_at) : "—"}
               {lastRun.duration_s ? ` / ${formatDuration(lastRun.duration_s)}` : ""}
-              {lastRun.rows ? ` / ${formatNumber(lastRun.rows.clean_rows)} baris clean` : ""}
+              {lastRun.rows ? ` / ${formatNumber(lastRun.rows.clean_rows)} baris data` : ""}
               {lastRun.sources?.length
-                ? ` / sumber ${lastRun.sources.map((source) => sourceLabel[source] ?? source).join(", ")}`
+                ? ` / sumber ${lastRun.sources.map(sourceName).join(", ")}`
                 : ""}
             </p>
           ) : (
             <p>
-              Pipeline belum pernah berjalan. Jalankan DAG <code>bootstrap</code> atau{" "}
-              <code>eod_pipeline</code> untuk mengisi data.
+              Belum ada pembaruan yang tercatat. Data akan terisi otomatis setelah proses pembaruan
+              pertama selesai.
             </p>
           )}
           <div className="pipeline-hero-meta">
-            <span>Raw → clean → Kafka → MongoDB</span>
+            <span>Harga diperbarui setiap hari setelah pasar tutup</span>
             <span>
-              Consumer lag {kafka?.error ? "tidak terbaca" : `${formatNumber(lagTotal)} event`}
+              Antrian pembaruan{" "}
+              {s?.kafka.error ? "tidak terbaca" : `${formatNumber(s?.kafka.lag ?? 0)} entri`}
             </span>
           </div>
         </div>
         <div className="pipeline-hero-side">
           <div className="pipeline-api">
-            <span>Koneksi API</span>
+            <span>Ketersediaan data</span>
             <ApiStatus />
           </div>
           <div className="pipeline-lag-mini">
             <div>
-              <span>Lag consumer</span>
-              <strong>{kafka?.error ? "—" : `${formatNumber(lagTotal)} event`}</strong>
+              <span>Antrian pembaruan</span>
+              <strong>{s?.kafka.error ? "—" : `${formatNumber(s?.kafka.lag ?? 0)} entri`}</strong>
             </div>
-            {kafka?.error ? (
-              <span className="meta-note">{kafka.error}</span>
+            {s?.kafka.error ? (
+              <span className="meta-note">Pemeriksaan antrian sementara tidak tersedia</span>
             ) : (
-              <span className="meta-note">
-                Topic {kafka?.topic ?? "prices.eod"} · group {kafka?.group ?? "—"}
-              </span>
+              <span className="meta-note">Entri yang masih menunggu dituliskan ke penyimpanan</span>
             )}
           </div>
         </div>
       </section>
 
-      <section className="pipeline-kpis" aria-label="Ringkasan pipeline">
+      <section className="pipeline-kpis" aria-label="Ringkasan status data">
         <div className="pipeline-kpi">
-          <span>Run terakhir</span>
+          <span>Pembaruan terakhir</span>
           <strong>{lastRun?.started_at ? formatDate(lastRun.started_at.slice(0, 10)) : "—"}</strong>
-          <small>{lastRun?.dag_id ?? "belum ada"}</small>
+          <small>{lastRun ? dagName(lastRun.dag_id) : "belum ada"}</small>
         </div>
         <div className="pipeline-kpi">
-          <span>Baris clean terakhir</span>
+          <span>Baris data terproses</span>
           <strong>{lastRun?.rows ? formatNumber(lastRun.rows.clean_rows) : "—"}</strong>
-          <small>
-            {lastRun?.rows ? `${formatNumber(lastRun.rows.events)} event Kafka` : "belum ada data"}
-          </small>
+          <small>pada pembaruan terakhir</small>
         </div>
         <div className="pipeline-kpi">
-          <span>Lag consumer</span>
-          <strong>{kafka?.error ? "—" : formatNumber(lagTotal)}</strong>
-          <small>{kafka?.error ? "Kafka tidak terjangkau" : "event menunggu dikonsumsi"}</small>
+          <span>Antrian pembaruan</span>
+          <strong>{s?.kafka.error ? "—" : formatNumber(s?.kafka.lag ?? 0)}</strong>
+          <small>{s?.kafka.error ? "sementara tidak terbaca" : "entri tertunda"}</small>
         </div>
         <div className="pipeline-kpi">
-          <span>Koleksi</span>
-          <strong>{s ? Object.keys(s.collections).length : "—"}</strong>
-          <small>{timeSeriesCount} time-series collection</small>
+          <span>Data tersimpan</span>
+          <strong>{totalDocs === null ? "—" : formatNumber(totalDocs)}</strong>
+          <small>entri di seluruh dataset</small>
         </div>
       </section>
 
@@ -243,28 +226,35 @@ export default function Pipeline() {
         <section className="chart-block lag-block">
           <div className="subhead">
             <div>
-              <h3>Lag per partisi</h3>
+              <h3>Antrian pembaruan</h3>
               <span>
-                Jumlah event tertunda di topic {kafka?.topic ?? "prices.eod"} per partisi Kafka.
+                Saat harga baru masuk, ia mengantre sebentar sebelum tersimpan dan tampil di
+                aplikasi.
               </span>
             </div>
             <span className="lag-max-label">
-              {kafka?.error ? "—" : `${formatNumber(lagTotal)} event total`}
+              {s?.kafka.error ? "—" : `${formatNumber(s?.kafka.lag ?? 0)} entri`}
             </span>
           </div>
-          {kafka && Object.keys(kafka.partitions).length ? (
-            <EChart
-              option={lagChartOption(kafka.partitions)}
-              height={230}
-              ariaLabel="Lag consumer Kafka per partisi"
-            />
+          {s?.kafka.error ? (
+            <div className="sector-placeholder">
+              <h3>Antrian tidak terbaca</h3>
+              <p>
+                Pembaruan data tetap berjalan; jumlah antrean akan tampil lagi ketika pemeriksaan
+                pulih.
+              </p>
+            </div>
+          ) : (s?.kafka.lag ?? 0) > 0 ? (
+            <div className="lag-state lag-state-busy">
+              <strong>{formatNumber(s?.kafka.lag ?? 0)}</strong>
+              <span>entri sedang diproses — data terbaru menyusul dalam beberapa saat</span>
+            </div>
           ) : (
             <div className="sector-placeholder">
-              <h3>{kafka?.error ? "Kafka tidak terjangkau" : "Lag nol"}</h3>
+              <h3>Lancar</h3>
               <p>
-                {kafka?.error
-                  ? "Consumer group tidak bisa dibaca saat ini. Run tetap berjalan; lag akan tampil lagi saat Kafka pulih."
-                  : "Semua event sudah dikonsumsi. Setelah run EOD atau replay berjalan, grafik partisi akan muncul di sini."}
+                Semua data yang masuk sudah tersimpan. Setelah pembaruan harian berjalan, angka di
+                kartu ini tetap nol atau kembali ke nol.
               </p>
             </div>
           )}
@@ -272,33 +262,30 @@ export default function Pipeline() {
 
         <section className="replay-card">
           <div className="subhead">
-            <h3>Kafka &amp; replay</h3>
-            <StatusPill tone={kafka?.error ? "danger" : "success"}>
-              {kafka?.error ? "Gangguan" : "Sehat"}
+            <h3>Cara data sampai ke sini</h3>
+            <StatusPill tone={s?.kafka.error ? "danger" : "success"}>
+              {s?.kafka.error ? "Gangguan" : "Lancar"}
             </StatusPill>
-          </div>
-          <div className="replay-figure">
-            <span>Topic event harga</span>
-            <strong>{kafka?.topic ?? "prices.eod"}</strong>
-            <small>consumer group {kafka?.group ?? "—"}</small>
           </div>
           <dl className="replay-facts">
             <div>
-              <dt>Mode replay</dt>
-              <dd>DAG replay mengirim ulang histori clean/ ke topic yang sama</dd>
+              <dt>Jadwal</dt>
+              <dd>Harga saham diperbarui setiap hari pukul 18.00 WIB; akhir pekan hanya kripto</dd>
             </div>
             <div>
-              <dt>Idempotensi</dt>
-              <dd>Consumer upsert per (symbol, tanggal), aman diulang</dd>
+              <dt>Sumber</dt>
+              <dd>
+                Harga penutupan harian; bila sumber utama tidak merespon, dipakai data cadangan
+              </dd>
             </div>
             <div>
-              <dt>Fallback sumber</dt>
-              <dd>Yahoo gagal → sample-data, tercatat sebagai issue source_fallback</dd>
+              <dt>Keandalan</dt>
+              <dd>Pembaruan yang sama aman diulang — data tidak akan tergandakan per tanggal</dd>
             </div>
           </dl>
           <p className="replay-note">
-            Replay dijalankan lewat Airflow, bukan dari UI, supaya kecepatan kirimnya bisa diatur
-            per demo.
+            Halaman ini hanya laporan, bukan panel kontrol. Pembaruan berjalan otomatis di latar
+            belakang.
           </p>
         </section>
       </div>
@@ -307,35 +294,37 @@ export default function Pipeline() {
         <section className="pipeline-collections">
           <div className="subhead">
             <div>
-              <h3>Isi koleksi</h3>
-              <span>Jumlah dokumen per koleksi MongoDB.</span>
+              <h3>Data tersimpan</h3>
+              <span>Jumlah entri per jenis data.</span>
             </div>
-            <span className="meta-note">{s ? Object.keys(s.collections).length : "—"} koleksi</span>
+            <span className="meta-note">{s ? Object.keys(s.collections).length : "—"} jenis</span>
           </div>
           <div className="table-scroll">
             <table className="data-table pipeline-table">
-              <caption className="sr-only">Jumlah dokumen per koleksi MongoDB</caption>
+              <caption className="sr-only">Jumlah entri per jenis data</caption>
               <thead>
                 <tr>
-                  <th scope="col">Koleksi</th>
-                  <th scope="col">Jenis</th>
+                  <th scope="col">Jenis data</th>
+                  <th scope="col">Sifat</th>
                   <th scope="col" className="is-numeric">
-                    Dokumen
+                    Entri
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {s ? (
                   Object.entries(s.collections).map(([name, count]) => {
-                    const meta = COLLECTION_NOTES[name] ?? { kind: "reguler", note: "" };
+                    const info = COLLECTION_INFO[name] ?? { kind: "katalog" as const, note: "" };
                     return (
                       <tr key={name}>
                         <th scope="row">
-                          <span className="collection-name">{name}</span>
-                          <small>{meta.note}</small>
+                          <span className="collection-name">{info.note || name}</span>
+                          <small>{info.kind === "histori" ? "Histori harian" : "Katalog"}</small>
                         </th>
                         <td>
-                          <span className="kind-tag">{meta.kind}</span>
+                          <span className="kind-tag">
+                            {info.kind === "histori" ? "Histori" : "Katalog"}
+                          </span>
                         </td>
                         <td className="is-numeric">{formatNumber(count)}</td>
                       </tr>
@@ -346,11 +335,10 @@ export default function Pipeline() {
                     <td colSpan={3}>
                       <div className="empty-table">
                         <strong>
-                          {status.error ? "Status pipeline belum bisa dimuat" : "Memuat status…"}
+                          {status.error ? "Status data belum bisa dimuat" : "Memuat status…"}
                         </strong>
                         <span>
-                          {status.error ??
-                            "Pertanyaan pertama ke Kafka bisa memakan waktu beberapa detik."}
+                          {status.error ?? "Pemeriksaan pertama bisa memakan waktu beberapa detik."}
                         </span>
                       </div>
                     </td>
@@ -364,8 +352,8 @@ export default function Pipeline() {
         <section className="pipeline-freshness">
           <div className="subhead">
             <div>
-              <h3>Kesegaran data</h3>
-              <span>Tanggal data terakhir per koleksi dan kelas aset.</span>
+              <h3>Data terbaru per jenis</h3>
+              <span>Tanggal data terakhir yang tersedia untuk tiap kelompok aset.</span>
             </div>
           </div>
           <ul className="freshness-list">
@@ -377,10 +365,16 @@ export default function Pipeline() {
                 />
                 <div>
                   <strong>
-                    {row.asset_class || row.collection}
-                    <small className="meta-slash"> / {row.collection}</small>
+                    {assetClassLabel[row.asset_class] ?? (row.asset_class || row.collection)}
+                    <small className="meta-slash"> / {row.symbols} aset</small>
                   </strong>
-                  <span>{row.symbols} simbol</span>
+                  <span>
+                    {row.collection === "fx_daily"
+                      ? "Kurs USD/IDR"
+                      : row.collection === "benchmarks_daily"
+                        ? "Indeks"
+                        : "Harga harian"}
+                  </span>
                 </div>
                 <time dateTime={row.last_date}>{formatDate(row.last_date)}</time>
               </li>
@@ -390,15 +384,15 @@ export default function Pipeline() {
                 <span className="freshness-dot freshness-template" aria-hidden="true" />
                 <div>
                   <strong>Belum ada data</strong>
-                  <span>Time-series collection masih kosong.</span>
+                  <span>Histori harga masih kosong.</span>
                 </div>
               </li>
             ) : null}
           </ul>
           <div className="freshness-foot">
             <p>
-              Data pasar diperbarui harian pukul 18.00 WIB. Akhir pekan hanya kripto yang
-              diperbarui.
+              Titik hijau berarti data segar (maksimal dua hari), kuning menyusut seminggu, merah
+              lebih lama dari itu.
             </p>
           </div>
         </section>
@@ -407,10 +401,10 @@ export default function Pipeline() {
       <section className="pipeline-runs">
         <div className="section-head">
           <div>
-            <h2>Riwayat run</h2>
-            <p>Klik satu run untuk melihat jumlah baris, sumber, dan issue yang tercatat.</p>
+            <h2>Riwayat pembaruan</h2>
+            <p>Klik satu pembaruan untuk melihat jumlah datanya dan catatan yang tercatat.</p>
           </div>
-          <div className="run-filter" role="group" aria-label="Filter status run">
+          <div className="run-filter" role="group" aria-label="Filter status pembaruan">
             {filters.map((item) => (
               <button
                 key={item.value}
@@ -427,17 +421,14 @@ export default function Pipeline() {
 
         <div className="table-scroll">
           <table className="data-table runs-table">
-            <caption className="sr-only">Riwayat run pipeline</caption>
+            <caption className="sr-only">Riwayat pembaruan data</caption>
             <thead>
               <tr>
                 <th scope="col">Waktu</th>
-                <th scope="col">DAG</th>
+                <th scope="col">Proses</th>
                 <th scope="col">Sumber</th>
                 <th scope="col" className="is-numeric">
-                  Clean
-                </th>
-                <th scope="col" className="is-numeric">
-                  Event
+                  Baris data
                 </th>
                 <th scope="col" className="is-numeric">
                   Durasi
@@ -464,17 +455,12 @@ export default function Pipeline() {
                       </button>
                     </th>
                     <td>
-                      <span className="dag-tag">{run.dag_id}</span>
+                      <span className="dag-tag">{dagName(run.dag_id)}</span>
                     </td>
-                    <td>
-                      {run.sources?.length
-                        ? run.sources.map((source) => sourceLabel[source] ?? source).join(", ")
-                        : "—"}
-                    </td>
+                    <td>{run.sources?.length ? run.sources.map(sourceName).join(", ") : "—"}</td>
                     <td className="is-numeric">
                       {run.rows ? formatNumber(run.rows.clean_rows) : "—"}
                     </td>
-                    <td className="is-numeric">{run.rows ? formatNumber(run.rows.events) : "—"}</td>
                     <td className="is-numeric">
                       {run.duration_s != null ? formatDuration(run.duration_s) : "—"}
                     </td>
@@ -487,17 +473,17 @@ export default function Pipeline() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={6}>
                     <div className="empty-table">
                       <strong>
                         {runs.data?.length
-                          ? "Tidak ada run dengan status ini"
-                          : "Belum ada run tercatat"}
+                          ? "Tidak ada pembaruan dengan status ini"
+                          : "Belum ada pembaruan tercatat"}
                       </strong>
                       <span>
                         {runs.data?.length
-                          ? "Ubah filter atau tampilkan semua run."
-                          : "Jalankan pipeline ETL dari Airflow, lalu riwayatnya muncul di sini."}
+                          ? "Ubah filter atau tampilkan semuanya."
+                          : "Setelah proses pembaruan pertama berjalan, riwayatnya muncul di sini."}
                       </span>
                     </div>
                   </td>
@@ -507,15 +493,15 @@ export default function Pipeline() {
           </table>
         </div>
         <p className="table-note">
-          Issue EOD harian (harga tidak wajar, fallback sumber) tersimpan di dokumen run
-          masing-masing.
+          Temuan seperti harga tidak wajar atau penggunaan data cadangan tercatat pada pembaruan
+          yang bersangkutan.
         </p>
       </section>
 
       <Drawer
         open={selectedRunId !== null}
         onClose={() => setSelectedRunId(null)}
-        title={selectedRun ? selectedRun.dag_id : "Detail run"}
+        title={selectedRun ? dagName(selectedRun.dag_id) : "Detail pembaruan"}
         subtitle={selectedRun?.started_at ? formatDateTime(selectedRun.started_at) : undefined}
         width="520px"
       >
@@ -535,62 +521,55 @@ export default function Pipeline() {
                 </strong>
               </div>
               <div>
-                <span>Baris clean / event</span>
+                <span>Baris data</span>
                 <strong>
-                  {selectedRun.rows
-                    ? `${formatNumber(selectedRun.rows.clean_rows)} / ${formatNumber(selectedRun.rows.events)}`
-                    : "—"}
+                  {selectedRun.rows ? formatNumber(selectedRun.rows.clean_rows) : "—"}
                 </strong>
               </div>
               <div>
-                <span>Issue tercatat</span>
+                <span>Catatan</span>
                 <strong>{selectedRun.issue_count}</strong>
               </div>
             </div>
             <div className="run-detail-meta">
               <span>Sumber</span>
               <strong>
-                {selectedRun.sources?.length
-                  ? selectedRun.sources.map((source) => sourceLabel[source] ?? source).join(", ")
-                  : "—"}
+                {selectedRun.sources?.length ? selectedRun.sources.map(sourceName).join(", ") : "—"}
               </strong>
-              <span>Jendela</span>
+              <span>Jangka data</span>
               <strong>
                 {selectedRun.window
                   ? `${formatDate(selectedRun.window.start)} – ${formatDate(selectedRun.window.end)}`
                   : "—"}
               </strong>
-              <span>Run ID</span>
-              <code>{selectedRun.run_id}</code>
             </div>
             {selectedRun.error ? (
               <p className="drawer-copy">
-                <strong>Error.</strong> {selectedRun.error}
+                <strong>Gagal.</strong> {selectedRun.error}
               </p>
             ) : null}
             <div className="run-issues">
-              <h3>Issue dan catatan</h3>
+              <h3>Catatan pembaruan</h3>
               {selectedRun.issues.length ? (
                 <ul>
                   {selectedRun.issues.map((issue, index) => (
                     <li key={`${issue.rule}-${index}`}>
-                      <code>{issue.rule}</code>
+                      <strong>{issueName(issue.rule)}</strong>
                       {issue.symbol ? ` · ${issue.symbol}` : ""}
                       {issue.date ? ` · ${issue.date}` : ""} — {issue.detail}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p>Tidak ada issue yang tercatat pada run ini.</p>
+                <p>Tidak ada catatan khusus pada pembaruan ini.</p>
               )}
             </div>
             <p className="drawer-copy">
-              Ringkasan ini mengikuti field <code>pipeline_runs.issues</code> pada rancangan MongoDB
-              (AGENTS.md §6).
+              Catatan membantu memastikan data yang tampil di aplikasi sudah diperiksa kewajarannya.
             </p>
           </div>
         ) : (
-          <p>Memuat detail run…</p>
+          <p>Memuat detail pembaruan…</p>
         )}
       </Drawer>
     </div>

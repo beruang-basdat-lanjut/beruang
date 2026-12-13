@@ -231,7 +231,10 @@ export default function MarketPage() {
     return (
       <div className="state-panel">
         <h1>Ringkasan pasar belum tersedia</h1>
-        <p>{summary.error} Pastikan pipeline ETL sudah berjalan, lalu cek halaman Pipeline.</p>
+        <p>
+          {summary.error} Belum ada ringkasan pasar — data akan muncul setelah pembaruan data
+          selesai. Cek halaman Status data.
+        </p>
         <button type="button" className="btn btn-primary" onClick={summary.refetch}>
           Coba lagi
         </button>
@@ -240,133 +243,125 @@ export default function MarketPage() {
   }
   if (!s || !ihsg) return null;
 
-  const breadthTotal = Math.max(1, s.breadth.advancers + s.breadth.decliners + s.breadth.unchanged);
   const maxSectorChange = Math.max(...s.sectors.map((item) => Math.abs(item.avg_change_pct)), 1);
 
   return (
     <div className="page home-page">
-      <div className="home-hero">
-        <section className="market-hero" aria-label="Ringkasan IHSG">
-          <div className="market-hero-top">
+      <section className="home-intro">
+        <div className="home-intro-copy">
+          <span className="home-kicker">Simulasi portofolio Indonesia</span>
+          <h1>Kalau kamu mulai investasi beberapa tahun lalu, sekarang jadi berapa?</h1>
+          <p className="home-lede">
+            Susun campuran saham, kripto, dan emas dalam rupiah, lalu jalankan simulasinya memakai
+            data harga penutupan harian. Bandingkan hasilnya dengan IHSG — tanpa perlu akun, dan
+            hasilnya bisa dibagikan lewat tautan.
+          </p>
+          <div className="home-intro-actions">
+            <Link to="/simulator" className="btn btn-primary">
+              Coba simulator
+            </Link>
+            <Link to="/instrumen" className="btn btn-secondary">
+              Jelajahi aset
+            </Link>
+          </div>
+          <ul className="home-intro-facts">
+            <li>Data harian sejak 2015</li>
+            <li>Saham IDX30, kripto, emas &amp; perak</li>
+            <li>Pembanding: IHSG</li>
+          </ul>
+        </div>
+
+        <aside className="home-quote" aria-label="Ringkasan IHSG">
+          <div className="home-quote-top">
             <div>
-              <span className="hero-kicker">IHSG · Penutupan {formatDate(ihsg.date)}</span>
-              <span className="hero-sub">Indeks Harga Saham Gabungan</span>
+              <span className="home-quote-kicker">IHSG</span>
+              <span className="home-quote-date">Penutupan {formatDate(ihsg.date)}</span>
             </div>
-            <span className="hero-session">
-              {s.generated_at
-                ? `Diperbarui ${formatDateTime(s.generated_at)}`
-                : "Yahoo Finance EOD"}
+            <span className="home-quote-session">
+              {s.generated_at ? `Diperbarui ${formatDateTime(s.generated_at)}` : "Harga penutupan"}
             </span>
           </div>
-          <div className="hero-value-row">
-            <strong className="hero-value">{formatNumber(ihsg.close)}</strong>
+          <div className="home-quote-value">
+            <strong>{formatNumber(ihsg.close)}</strong>
             <Change value={(ihsg.change_pct ?? 0) / 100} size="lg" />
           </div>
-          <p className="hero-copy">
-            Ringkasan pasar memakai harga penutupan harian, bukan harga berjalan. Saham, kripto, dan
-            komoditas diperbarui setelah data EOD masuk lewat pipeline.
-          </p>
-          <div className="hero-spark">
-            <Sparkline
-              points={ihsgSpark}
-              tone={(ihsg.change_pct ?? 0) >= 0 ? "up" : "down"}
-              height={56}
-              label="Tren IHSG satu tahun terakhir"
+          <div className="home-quote-chart">
+            <div className="hero-chart-bar">
+              <span className="hero-chart-label">Perjalanan indeks</span>
+              <div className="range-tabs range-tabs-dark" role="group" aria-label="Periode grafik">
+                {PERIODS.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={period === value ? "is-active" : ""}
+                    aria-pressed={period === value}
+                    onClick={() => setPeriodParam(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <EChart
+              option={ihsgChartOption(bench.data?.points ?? [])}
+              height={200}
+              ariaLabel={`Grafik penutupan IHSG periode ${period}`}
             />
           </div>
-          <div className="hero-chart-bar">
-            <span className="hero-chart-label">Grafik penutupan IHSG</span>
-            <div className="range-tabs range-tabs-dark" role="group" aria-label="Periode grafik">
-              {PERIODS.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={period === value ? "is-active" : ""}
-                  aria-pressed={period === value}
-                  onClick={() => setPeriodParam(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <EChart
-            option={ihsgChartOption(bench.data?.points ?? [])}
-            height={220}
-            ariaLabel={`Grafik penutupan IHSG periode ${period}`}
-          />
-          <div className="hero-foot">
-            <span>Benchmark satu-satunya: IHSG</span>
-            <span>Data EOD harian, dikonversi ke rupiah bila perlu</span>
-          </div>
-        </section>
-
-        <aside className="home-side" aria-label="Breadth dan mover harian">
-          <div className="breadth-strip" role="img" aria-label="Breadth saham hari ini">
-            <div>
-              <span className="breadth-label">Breadth saham</span>
-              <span className="breadth-summary">
-                <strong>
-                  {s.breadth.advancers} naik · {s.breadth.decliners} turun · {s.breadth.unchanged}{" "}
-                  tetap
-                </strong>
-              </span>
-            </div>
-            <div className="breadth-bar" aria-hidden="true">
-              <span
-                className="breadth-up"
-                style={{ width: `${(s.breadth.advancers / breadthTotal) * 100}%` }}
-              />
-              <span
-                className="breadth-flat"
-                style={{ width: `${(s.breadth.unchanged / breadthTotal) * 100}%` }}
-              />
-              <span
-                className="breadth-down"
-                style={{ width: `${(s.breadth.decliners / breadthTotal) * 100}%` }}
-              />
-            </div>
-            <div className="breadth-counts">
-              <span>{s.stocks.length} saham universe</span>
-            </div>
-          </div>
-
-          <div className="movers-grid">
-            {[
-              { title: "Top gainers", rows: s.gainers },
-              { title: "Top losers", rows: s.losers },
-            ].map((panel) => (
-              <section className="mover-panel" key={panel.title}>
-                <div className="mover-head">
-                  <h3>{panel.title}</h3>
-                  <span className="mover-hint">klik untuk detail</span>
-                </div>
-                <ul className="mover-list">
-                  {panel.rows.map((stock, index) => (
-                    <li className="mover-row" key={stock.symbol}>
-                      <span className="mover-rank">{index + 1}</span>
-                      <Link to={`/instrumen/${stock.symbol}`} className="mover-name">
-                        <strong>{shortSymbol(stock.symbol)}</strong>
-                        <span>{stock.name}</span>
-                      </Link>
-                      <Change value={(stock.change_pct ?? 0) / 100} size="sm" />
-                    </li>
-                  ))}
-                  {panel.rows.length === 0 ? (
-                    <li className="mover-row">
-                      <span className="mover-rank">–</span>
-                      <span className="mover-name">
-                        <strong>—</strong>
-                        <span>Belum ada data</span>
-                      </span>
-                    </li>
-                  ) : null}
-                </ul>
-              </section>
-            ))}
+          <div className="home-quote-foot">
+            <span>
+              Hari ini: {s.breadth.advancers} naik · {s.breadth.decliners} turun ·{" "}
+              {s.breadth.unchanged} tetap
+            </span>
+            <span>Bukan harga berjalan; data diperbarui setiap hari setelah pasar tutup</span>
           </div>
         </aside>
-      </div>
+      </section>
+
+      <section className="home-section movers-section" aria-label="Pergerakan harian saham">
+        <div className="section-head">
+          <div>
+            <h2>Top movers</h2>
+            <p>
+              Saham dengan perubahan terbesar pada penutupan terakhir. Klik untuk membuka detailnya.
+            </p>
+          </div>
+        </div>
+        <div className="movers-grid">
+          {[
+            { title: "Top gainers", rows: s.gainers },
+            { title: "Top losers", rows: s.losers },
+          ].map((panel) => (
+            <article className="mover-panel" key={panel.title}>
+              <div className="mover-head">
+                <h3>{panel.title}</h3>
+                <span className="mover-hint">klik untuk detail</span>
+              </div>
+              <ul className="mover-list">
+                {panel.rows.map((stock, index) => (
+                  <li className="mover-row" key={stock.symbol}>
+                    <span className="mover-rank">{index + 1}</span>
+                    <Link to={`/instrumen/${stock.symbol}`} className="mover-name">
+                      <strong>{shortSymbol(stock.symbol)}</strong>
+                      <span>{stock.name}</span>
+                    </Link>
+                    <Change value={(stock.change_pct ?? 0) / 100} size="sm" />
+                  </li>
+                ))}
+                {panel.rows.length === 0 ? (
+                  <li className="mover-row">
+                    <span className="mover-rank">–</span>
+                    <span className="mover-name">
+                      <strong>—</strong>
+                      <span>Belum ada data</span>
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <section className="home-section" aria-label="Ringkasan kelas aset">
         <div className="section-head">
@@ -581,8 +576,8 @@ export default function MarketPage() {
           <p>
             Data per penutupan {formatDate(s.date)}. Kripto diperdagangkan 24/7 sehingga harga hari
             terakhirnya bisa lebih baru daripada saham. Emas dan perak memakai harga global per troy
-            ounce. Daftar saham mengikuti anggota IDX30 saat seed dibuat, jadi ada survivorship
-            bias.
+            ounce. Daftar saham mengikuti anggota IDX30 saat daftar awal disusun, jadi ada
+            survivorship bias.
           </p>
         </div>
         <div>

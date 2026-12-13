@@ -21,10 +21,10 @@ export default function ApiStatus() {
 
   const label =
     state === "loading"
-      ? "Memeriksa API"
+      ? "Memeriksa data"
       : state === "ok"
-        ? "API dan database siap"
-        : "API belum terhubung";
+        ? "Data terkini"
+        : "Data belum tersedia";
 
   return (
     <span className={`api-status api-${state}`} title={label}>

@@ -323,7 +323,7 @@ export default function Instruments() {
     return (
       <div className="state-panel">
         <h1>Instrumen belum bisa dimuat</h1>
-        <p>{marketError ?? "Snapshot pasar tidak tersedia."}</p>
+        <p>{marketError ?? "Data pasar tidak tersedia."}</p>
         <button type="button" className="btn btn-primary" onClick={reloadMarket}>
           Coba lagi
         </button>

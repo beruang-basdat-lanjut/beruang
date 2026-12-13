@@ -94,7 +94,7 @@ export default function Simulator() {
     return (
       <div className="state-panel">
         <h1>Data pasar belum bisa dimuat</h1>
-        <p>{marketError ?? "Snapshot pasar tidak tersedia."}</p>
+        <p>{marketError ?? "Data pasar tidak tersedia."}</p>
         <button type="button" className="btn btn-primary" onClick={reloadMarket}>
           Coba lagi
         </button>
@@ -113,7 +113,9 @@ export default function Simulator() {
               <span className="live-dot" aria-hidden="true" />
               Data sampai {formatDate(market.as_of)}
             </span>
-            <span className="meta-note">Rebalancing, DCA, dan metrik risiko sesuai AGENTS §8</span>
+            <span className="meta-note">
+              Metrik risiko memakai return bulanan; setoran DCA tidak dihitung sebagai hasil
+            </span>
           </>
         }
       />

@@ -146,9 +146,7 @@ export default function AssetPicker({
               })
             )}
           </div>
-          <p className="asset-popover-note">
-            Daftar aset mengikuti koleksi instrumen, bukan hardcode.
-          </p>
+          <p className="asset-popover-note">Daftar aset mengikuti data pasar terkini.</p>
         </div>
       ) : null}
     </div>

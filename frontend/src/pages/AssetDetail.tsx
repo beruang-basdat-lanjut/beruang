@@ -116,7 +116,7 @@ export default function AssetDetail() {
     return (
       <div className="state-panel">
         <h1>Data instrumen belum bisa dimuat</h1>
-        <p>{marketError ?? "Snapshot pasar tidak tersedia."}</p>
+        <p>{marketError ?? "Data pasar tidak tersedia."}</p>
         <button type="button" className="btn btn-primary" onClick={reload}>
           Coba lagi
         </button>
@@ -129,8 +129,8 @@ export default function AssetDetail() {
       <div className="state-panel">
         <h1>Instrumen tidak ditemukan</h1>
         <p>
-          Simbol <code>{symbol || "kosong"}</code> tidak ada di koleksi instrumen. Daftar aset
-          mengikuti seed, bukan di-hardcode di halaman.
+          Simbol <code>{symbol || "kosong"}</code> tidak ditemukan. Daftar aset mengikuti data pasar
+          terkini.
         </p>
         <Link to="/instrumen" className="btn btn-primary">
           Kembali ke eksplorasi
