@@ -4,12 +4,13 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from app.db import get_db
-from app.schemas import InstrumentDetail, Point, Series
 from app.periods import Period, period_start
+from app.schemas import InstrumentDetail, Point, Series
 
 router = APIRouter(prefix="/detail", tags=["detail"])
 
 COLLECTION_BY_KIND = {"asset": "prices_daily", "benchmark": "benchmarks_daily"}
+
 
 @router.get("/{symbol}", response_model=InstrumentDetail)
 async def instrument_detail(symbol: str, period: Period = "1Y") -> InstrumentDetail:
@@ -28,7 +29,9 @@ async def instrument_detail(symbol: str, period: Period = "1Y") -> InstrumentDet
         if start is not None:
             flt["timestamp"] = {"$gte": datetime(start.year, start.month, start.day, tzinfo=UTC)}
     docs = (
-        await prices.find(flt, {"_id": 0, "timestamp": 1, "close": 1}).sort("timestamp", 1).to_list()
+        await prices.find(flt, {"_id": 0, "timestamp": 1, "close": 1})
+        .sort("timestamp", 1)
+        .to_list()
     )
 
     price_series = Series(
@@ -45,10 +48,5 @@ async def instrument_detail(symbol: str, period: Period = "1Y") -> InstrumentDet
         sector=inst["sector"],
         ipo_date=inst["ipo_date"],
         num_of_shares=inst["num_of_shares"],
-        series=price_series
+        series=price_series,
     )
-    
-
-    
-
-    

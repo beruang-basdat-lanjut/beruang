@@ -1,7 +1,14 @@
 // Single ECharts wrapper: every chart goes through here so theme, number format,
 // and click handling stay consistent (AGENTS.md section 10).
-import { BarChart, LineChart, PieChart } from "echarts/charts";
-import { GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
+import { HeatmapChart, LineChart, BarChart, PieChart } from "echarts/charts";
+import {
+  GridComponent,
+  LegendComponent,
+  MarkPointComponent,
+  TitleComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
@@ -10,33 +17,39 @@ echarts.use([
   LineChart,
   BarChart,
   PieChart,
+  HeatmapChart,
   GridComponent,
+  LegendComponent,
+  TitleComponent,
   TooltipComponent,
-  MarkLineComponent,
+  MarkPointComponent,
+  VisualMapComponent,
   CanvasRenderer,
 ]);
 
 export type EChartsOption = echarts.EChartsCoreOption;
-export type ChartClick = { dataIndex: number; seriesIndex: number; name: string; value: unknown };
+export type ECElementEvent = import("echarts").ECElementEvent;
 
 export interface EChartProps {
   option: EChartsOption;
-  height?: number;
-  /** Click on a mark (bar, slice, point symbol). */
-  onClick?: (params: ChartClick) => void;
-  /** Click anywhere in the plot area of a category x-axis chart: index of the nearest x. */
-  onAxisClick?: (dataIndex: number) => void;
+  /** Pixel height, or any CSS height such as "clamp(280px, 38vw, 390px)". */
+  height?: number | string;
+  /** Click on a mark (bar, slice, point symbol, heatmap cell). */
+  onClick?: (params: ECElementEvent) => void;
+  /**
+   * Click anywhere inside a chart: raw pixel coordinates plus the instance,
+   * for pages that convert to a data index themselves.
+   */
+  onCanvasClick?: (point: [number, number], instance: echarts.ECharts) => void;
   ariaLabel: string;
-  dimmed?: boolean;
 }
 
 export default function EChart({
   option,
   height = 320,
   onClick,
-  onAxisClick,
+  onCanvasClick,
   ariaLabel,
-  dimmed,
 }: EChartProps) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
@@ -61,7 +74,7 @@ export default function EChart({
   useEffect(() => {
     const instance = chart.current;
     if (!instance || !onClick) return;
-    const handler = (p: unknown) => onClick(p as ChartClick);
+    const handler = (params: unknown) => onClick(params as ECElementEvent);
     instance.on("click", handler);
     return () => {
       instance.off("click", handler);
@@ -70,30 +83,26 @@ export default function EChart({
 
   useEffect(() => {
     const instance = chart.current;
-    if (!instance || !onAxisClick) return;
+    if (!instance || !onCanvasClick) return;
     const zr = instance.getZr();
-    const handler = (e: { offsetX: number; offsetY: number }) => {
-      const point = [e.offsetX, e.offsetY];
-      if (!instance.containPixel({ gridIndex: 0 }, point)) return;
-      const [x] = instance.convertFromPixel({ gridIndex: 0 }, point) as number[];
-      if (Number.isFinite(x)) onAxisClick(Math.round(x));
+    const handler = (event: { offsetX?: number; offsetY?: number }) => {
+      onCanvasClick([event.offsetX ?? 0, event.offsetY ?? 0], instance);
     };
     zr.on("click", handler);
     return () => {
       zr.off("click", handler);
     };
-  }, [onAxisClick]);
+  }, [onCanvasClick]);
 
   return (
     <div
       ref={el}
       role="img"
       aria-label={ariaLabel}
-      className={dimmed ? "loading" : undefined}
       style={{
         width: "100%",
         height,
-        cursor: onClick || onAxisClick ? "pointer" : undefined,
+        cursor: onClick || onCanvasClick ? "pointer" : undefined,
       }}
     />
   );

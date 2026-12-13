@@ -49,11 +49,25 @@ async def series(symbol: str, period: Period = "1Y") -> Series:
         if start is not None:
             flt["timestamp"] = {"$gte": datetime(start.year, start.month, start.day, tzinfo=UTC)}
     docs = (
-        await coll.find(flt, {"_id": 0, "timestamp": 1, "close": 1}).sort("timestamp", 1).to_list()
+        await coll.find(
+            flt,
+            {"_id": 0, "timestamp": 1, "close": 1, "adj_close": 1, "volume": 1, "close_native": 1},
+        )
+        .sort("timestamp", 1)
+        .to_list()
     )
     return Series(
         symbol=symbol,
         name=inst["name"],
         period=period,
-        points=[Point(date=d["timestamp"].strftime("%Y-%m-%d"), close=d["close"]) for d in docs],
+        points=[
+            Point(
+                date=d["timestamp"].strftime("%Y-%m-%d"),
+                close=d["close"],
+                adj_close=d.get("adj_close"),
+                volume=d.get("volume"),
+                close_native=d.get("close_native"),
+            )
+            for d in docs
+        ],
     )

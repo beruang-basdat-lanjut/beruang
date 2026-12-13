@@ -84,10 +84,10 @@ npm run lint
 
 | Halaman | Isi |
 |---|---|
-| **Pasar hari ini** (`/`) | IHSG dengan filter periode, top gainers/losers, perubahan per sektor (klik sektor → daftar saham → klik saham → grafik harga), kripto & komoditas |
-| **Simulasi** (`/simulasi`) | Backtest hingga 3 portofolio vs IHSG: metrik (CAGR, volatilitas, max drawdown, Sharpe, Sortino, korelasi), grafik pertumbuhan (klik → rincian per aset di tanggal itu), return tahunan (klik → tabel bulanan), drawdown, alokasi (kelas aset → instrumen → data harian). Parameter tersimpan di URL sehingga bisa dibagikan |
-| **Pipeline** (`/pipeline`) | Jumlah dokumen per koleksi, kesegaran data, lag consumer Kafka, riwayat run (klik batang/baris → detail & temuan validasi) |
-
-Belum dibuat: Eksplorasi instrumen, Analisis aset (lihat AGENTS.md §7).
+| **Pasar hari ini** (`/`) | IHSG dengan filter periode, breadth saham, top gainers/losers (klik → detail instrumen), ringkasan kelas aset, perubahan per sektor (klik sektor → daftar saham), kripto & komoditas |
+| **Simulator** (`/simulator`) | Backtest hingga 3 portofolio vs IHSG (dihitung di backend, `POST /api/backtest`): metrik (CAGR, volatilitas, max drawdown, Sharpe, Sortino, korelasi), grafik pertumbuhan (klik → rincian per aset di tanggal itu), return tahunan (klik → tabel bulanan), drawdown, alokasi (kelas aset → instrumen → data harian). Parameter tersimpan di URL sehingga bisa dibagikan |
+| **Eksplorasi instrumen** (`/instrumen`) | Tabel aset dengan return 1/3/5 tahun, filter kelas/sektor/pencarian, grafik harga + volume, drill-down ke data harian (`/instrumen/{symbol}`) |
+| **Analisis aset** (`/analisis`) | Matriks korelasi return bulanan (klik sel → grafik pasangan), rolling return & volatilitas 1/3/5 tahun, filter kelas/sektor/periode |
+| **Pipeline** (`/pipeline`) | Run terakhir, isi koleksi MongoDB, kesegaran data, lag consumer Kafka, riwayat run (klik → detail & issue validasi) |
 
 API (Swagger di http://localhost:8000/docs): `/api/instruments`, `/api/market/summary`, `/api/market/series/{symbol}?period=1Y`, `/api/pipeline/status`, `/api/pipeline/runs`, `/api/pipeline/runs/{run_id}`, `POST /api/backtest`.
