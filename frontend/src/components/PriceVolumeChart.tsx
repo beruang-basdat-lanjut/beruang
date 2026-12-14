@@ -26,9 +26,12 @@ function tooltipItems(params: unknown): TooltipItem[] {
 
 function tooltipValue(item: TooltipItem | undefined): number {
   if (!item) return 0;
-  if (typeof item.value === "number") return item.value;
-  if (typeof item.value === "string") return Number(item.value);
-  if (item.value && typeof item.value === "object") return Number(item.value.value ?? 0);
+  const value = item.value;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return Number(value);
+  // On time axes ECharts passes [timestamp, y] pairs; index 1 is the value.
+  if (Array.isArray(value)) return Number(value[1] ?? value[0] ?? 0);
+  if (value && typeof value === "object") return Number(value.value ?? 0);
   return 0;
 }
 
@@ -92,6 +95,7 @@ export default function PriceVolumeChart({
 
     return {
       animationDuration: 500,
+      axisPointer: { link: [{ xAxisIndex: "all" }] },
       grid: [
         { left: 6, right: 12, top: 18, bottom: 74, containLabel: true },
         { left: 6, right: 12, height: 42, bottom: 18, containLabel: true },
@@ -105,7 +109,13 @@ export default function PriceVolumeChart({
           const priceItem = items.find((item) => item.seriesName === "Harga");
           const volumeItem = items.find((item) => item.seriesName === "Volume");
           const date = isoFromAxisValue(items[0]?.axisValue);
-          return `<div style="font-family:'Azeret Mono',monospace;font-size:11px;opacity:.7">${formatDate(date)}</div><div style="display:flex;justify-content:space-between;gap:18px;margin-top:6px"><span>${priceItem?.marker ?? ""}Harga</span><strong>${formatUnitPrice(tooltipValue(priceItem ?? items[0]), currency)}</strong></div><div style="display:flex;justify-content:space-between;gap:18px;margin-top:4px;color:#c5cdc2"><span>Volume</span><span>${formatCompactNumber(tooltipValue(volumeItem))}</span></div>`;
+          const priceRow = priceItem
+            ? `<div style="display:flex;justify-content:space-between;gap:18px;margin-top:6px"><span>${priceItem.marker ?? ""}Harga</span><strong>${formatUnitPrice(tooltipValue(priceItem), currency)}</strong></div>`
+            : "";
+          const volumeRow = volumeItem
+            ? `<div style="display:flex;justify-content:space-between;gap:18px;margin-top:4px;color:#c5cdc2"><span>Volume</span><span>${formatCompactNumber(tooltipValue(volumeItem))}</span></div>`
+            : "";
+          return `<div style="font-family:'Azeret Mono',monospace;font-size:11px;opacity:.7">${formatDate(date)}</div>${priceRow}${volumeRow}`;
         },
       },
       xAxis: [

@@ -1,4 +1,3 @@
-import { formatDate } from "../lib/format";
 import { CalendarIcon } from "./icons";
 
 export default function DateField({
@@ -18,8 +17,7 @@ export default function DateField({
     <label className="field date-field">
       <span className="field-label">{label}</span>
       <span className="date-shell">
-        <CalendarIcon width={15} height={15} />
-        <span className="date-display">{value ? formatDate(value) : "Pilih tanggal"}</span>
+        <CalendarIcon width={15} height={15} aria-hidden="true" />
         <input
           type="date"
           lang="id-ID"
