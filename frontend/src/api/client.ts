@@ -75,7 +75,13 @@ export interface Series {
   symbol: string;
   name: string;
   period: Period;
-  points: { date: string; close: number }[];
+  points: {
+    date: string;
+    close: number;
+    adj_close?: number | null;
+    volume?: number | null;
+    close_native?: number | null;
+  }[];
 }
 
 export interface Issue {
@@ -146,7 +152,7 @@ export interface Instrument {
   last_date: string | null;
 }
 
-export const getInstruments = (kind = "asset") =>
+export const getInstruments = (kind?: string) =>
   getJson<Instrument[]>(`/instruments${qs({ kind })}`);
 
 export interface YearReturn {
@@ -203,7 +209,7 @@ export interface BacktestResult {
   end: string;
   truncated: boolean;
   late_assets: { symbol: string; name: string; first_date: string | null }[];
-  rebalance: string;
+  rebalance: "none" | "monthly" | "quarterly" | "annual";
   risk_free: number;
   dates: string[];
   series: BacktestSeries[];

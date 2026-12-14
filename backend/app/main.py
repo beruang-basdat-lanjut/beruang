@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import backtest, health, instruments, market, pipeline, instrument_detail
+from app.api import backtest, health, instrument_detail, instruments, market, pipeline
 from app.config import get_settings
 from app.db import close_client
 

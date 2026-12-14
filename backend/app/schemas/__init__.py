@@ -22,6 +22,11 @@ class Instrument(BaseModel):
 class Point(BaseModel):
     date: str
     close: float
+    # Optional richer fields so charts can show adjusted prices, volume and the
+    # native (USD) price without a separate endpoint.
+    adj_close: float | None = None
+    volume: float | None = None
+    close_native: float | None = None
 
 
 class Series(BaseModel):
@@ -29,7 +34,7 @@ class Series(BaseModel):
     name: str
     period: str
     points: list[Point]
-    
+
 
 class InstrumentDetail(BaseModel):
     symbol: str

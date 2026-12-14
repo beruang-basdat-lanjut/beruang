@@ -1,87 +1,83 @@
-import { useEffect, useState } from "react";
+// Shared chart tokens. Values mirror the CSS custom properties in
+// styles/global.css so charts and the page chrome stay one visual system.
 
-/** Chart colors, read from the CSS tokens in styles.css so light/dark stay in one place. */
-export interface ChartTheme {
-  surface: string;
-  text: string;
-  textSecondary: string;
-  muted: string;
-  grid: string;
-  axis: string;
-  series1: string;
-  series: string[]; // categorical slots 1-3 (portfolios)
-  bench: string;
-  classes: Record<string, string>; // asset class -> color (slots 7, 4, 5)
-  pos: string;
-  neg: string;
-  font: string;
+const tokens = {
+  paper: "#eef0e7",
+  surface: "#faf9f2",
+  surface2: "#f2f1e8",
+  ink: "#18211c",
+  soft: "#58645b",
+  muted: "#637067",
+  grid: "#d9dccd",
+  sage: "#b9c1b1",
+  lineStrong: "#b9c1b1",
+  cream: "#f4f1e4",
+  forest: "#163b30",
+  jade: "#2f7159",
+  jadeBright: "#4b9577",
+  amber: "#e0a13b",
+  amberDeep: "#8a5b13",
+  amberSoft: "#f1ddb4",
+  brick: "#b8493a",
+  brickSoft: "#f1d9d2",
+  sky: "#3d6f8e",
+} as const;
+
+export const chartColors = tokens;
+
+export type ChartColor = keyof typeof tokens;
+
+/** "#2f7159" + 0.5 -> "rgba(47, 113, 89, 0.5)". */
+export function withAlpha(hex: string, alpha: number): string {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function readTheme(): ChartTheme {
-  const css = getComputedStyle(document.documentElement);
-  const v = (name: string) => css.getPropertyValue(name).trim();
+/** Faded fill under a line, brightest at the top. */
+export function areaGradient(hex: string, alpha = 0.2) {
   return {
-    surface: v("--surface-1"),
-    text: v("--text-primary"),
-    textSecondary: v("--text-secondary"),
-    muted: v("--text-muted"),
-    grid: v("--grid"),
-    axis: v("--axis"),
-    series1: v("--series-1"),
-    series: [v("--series-1"), v("--series-2"), v("--series-3")],
-    bench: v("--series-bench"),
-    classes: {
-      stock: v("--class-stock"),
-      commodity: v("--class-commodity"),
-      crypto: v("--class-crypto"),
-    },
-    pos: v("--pos"),
-    neg: v("--neg"),
-    font: v("--font"),
+    type: "linear" as const,
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: withAlpha(hex, alpha) },
+      { offset: 1, color: withAlpha(hex, 0) },
+    ],
   };
 }
 
-export function useChartTheme(): ChartTheme {
-  const [theme, setTheme] = useState(readTheme);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setTheme(readTheme());
-    mq.addEventListener("change", update);
-    const obs = new MutationObserver(update);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => {
-      mq.removeEventListener("change", update);
-      obs.disconnect();
-    };
-  }, []);
-  return theme;
-}
+/** Categorical palette for asset slices (allocations, multi-line series). */
+export const seriesPalette = [
+  tokens.jade,
+  tokens.amber,
+  tokens.sky,
+  tokens.brick,
+  tokens.jadeBright,
+  tokens.amberDeep,
+  tokens.soft,
+  tokens.forest,
+];
 
-/** Shared tooltip chrome: value strong, label secondary, surface background. */
-export function tooltipBase(t: ChartTheme) {
-  return {
-    backgroundColor: t.surface,
-    borderColor: t.grid,
-    borderWidth: 1,
-    padding: [8, 10],
-    textStyle: { color: t.text, fontFamily: t.font, fontSize: 12 },
-    extraCssText: "box-shadow: 0 4px 12px rgba(0,0,0,0.12); border-radius: 8px;",
-  };
-}
+export const tooltipShell = {
+  backgroundColor: tokens.surface,
+  borderColor: tokens.lineStrong,
+  borderWidth: 1,
+  padding: [10, 12] as [number, number],
+  textStyle: {
+    color: tokens.ink,
+    fontFamily: '"Schibsted Grotesk", sans-serif',
+    fontSize: 12,
+  },
+  extraCssText: "box-shadow: 0 10px 26px rgba(22, 32, 27, 0.14); border-radius: 8px;",
+};
 
-export function axisBase(t: ChartTheme) {
-  return {
-    axisLine: { lineStyle: { color: t.axis } },
-    axisTick: { show: false },
-    axisLabel: { color: t.muted, fontFamily: t.font, fontSize: 11 },
-    splitLine: { lineStyle: { color: t.grid, width: 1 } },
-  };
-}
-
-/** Escape API-provided text before it goes into tooltip HTML. */
-export function esc(s: string): string {
-  return s.replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
-  );
-}
+export const axisLabelMono = {
+  fontFamily: '"Azeret Mono", monospace',
+  fontSize: 10,
+  color: tokens.muted,
+};
